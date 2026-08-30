@@ -1,1 +1,21 @@
-# gaiguer3d
+# Gaiguer 3D
+
+Aplicação para organizar produtos, consignações, locais parceiros e orçamentos do ateliê.
+
+## Desenvolvimento
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Sem variáveis do Firebase, a aplicação funciona em modo de demonstração (os dados somem ao recarregar). Para persistência:
+
+1. Crie um projeto no Firebase.
+2. Habilite Google em **Authentication > Sign-in method**.
+3. Crie o banco Firestore.
+4. Preencha `.env.local` usando `.env.example`.
+5. Publique as regras de [`firestore.rules`](./firestore.rules).
+
+Na Vercel, cadastre as mesmas variáveis de ambiente antes do deploy.
