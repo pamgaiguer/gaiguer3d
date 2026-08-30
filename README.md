@@ -29,7 +29,7 @@ TO DO LIST
 2) cadastrar consignados
 3) cadastrar preços
 4) testar sistema
-5) colocar tipos de usuarios disponiveis
+5) colocar tipos de usuarios disponiveis (Editor e administrador)
 6) popup de javascript pra deletar produtos nao
 7) melhroar UI dos combobox
 
