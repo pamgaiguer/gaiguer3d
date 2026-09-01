@@ -20,6 +20,15 @@ Sem variáveis do Firebase, a aplicação funciona em modo de demonstração (os
 
 Na Vercel, cadastre as mesmas variáveis de ambiente antes do deploy.
 
+### Login Google na Vercel
+
+1. Em **Firebase Console > Authentication > Sign-in method**, habilite o Google.
+2. Em **Authentication > Settings > Authorized domains**, adicione o domínio de produção da Vercel (por exemplo, `seu-app.vercel.app`) e qualquer domínio próprio usado pelo app.
+3. Em **Vercel > Project > Settings > Environment Variables**, copie todas as variáveis da `.env.example` para Production e Preview e faça um novo deploy. Variáveis `NEXT_PUBLIC_*` são incorporadas durante o build.
+4. Configure `NEXT_PUBLIC_FIREBASE_ADMIN_EMAILS` com os e-mails administradores separados por vírgula. Contas não listadas recebem o perfil **Editor**.
+
+Se o login falhar, a tela agora mostra o código do Firebase e instruções específicas para domínio não autorizado, provider desabilitado, chave inválida ou erro de rede.
+
 
 
 
@@ -32,4 +41,3 @@ TO DO LIST
 5) colocar tipos de usuarios disponiveis (Editor e administrador)
 6) popup de javascript pra deletar produtos nao
 7) melhroar UI dos combobox
-
