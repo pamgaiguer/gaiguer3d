@@ -11,7 +11,9 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-export const isFirebaseConfigured = Object.values(firebaseConfig).every(Boolean);
+// Explicit local preview mode: never initialize Auth or Firestore when enabled.
+export const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+export const isFirebaseConfigured = !isDemoMode && Object.values(firebaseConfig).every(Boolean);
 const app = isFirebaseConfigured ? (getApps().length ? getApp() : initializeApp(firebaseConfig)) : null;
 export const auth = app ? getAuth(app) : null;
 export const db = app ? getFirestore(app) : null;

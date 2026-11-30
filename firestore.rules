@@ -2,9 +2,83 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == userId;
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+    function owner(ownerUid) { return isAdmin() && request.auth.uid == ownerUid; }
+    function verifiedEmail() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+    function editor(ownerUid, placeId) {
+      return verifiedEmail()
+        && exists(/databases/$(database)/documents/partnerAccess/$(request.auth.token.email.lower()))
+        && get(/databases/$(database)/documents/partnerAccess/$(request.auth.token.email.lower())).data.ownerUid == ownerUid
+        && get(/databases/$(database)/documents/partnerAccess/$(request.auth.token.email.lower())).data.placeId == placeId
+        && exists(/databases/$(database)/documents/users/$(ownerUid)/places/$(placeId));
+    }
+    // Administrator grants are provisioned via Firebase Console or trusted Admin SDK.
+    // No client, including an existing administrator, can promote itself or others.
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+    match /partnerAccess/{email} {
+      allow get: if (verifiedEmail() && request.auth.token.email.lower() == email)
+        || (isAdmin() && resource.data.ownerUid == request.auth.uid);
+      allow list: if isAdmin() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'placeId'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.placeId is string
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/places/$(request.resource.data.placeId));
+      allow update: if isAdmin() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerUid', 'placeId'])
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.placeId is string
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/places/$(request.resource.data.placeId));
+      allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
+    }
+    match /users/{ownerUid}/places/{placeId} {
+      allow read: if owner(ownerUid) || editor(ownerUid, placeId);
+      allow write: if owner(ownerUid);
+    }
+    match /users/{ownerUid}/consignments/{id} {
+      allow read: if owner(ownerUid) || editor(ownerUid, resource.data.placeId);
+      allow create, delete: if owner(ownerUid);
+      allow update: if owner(ownerUid) || (
+        editor(ownerUid, resource.data.placeId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['soldQuantity', 'updatedAt'])
+        && request.resource.data.soldQuantity is int
+        && request.resource.data.soldQuantity >= 0
+        && request.resource.data.soldQuantity <= resource.data.get('totalQuantity', resource.data.get('quantity', 0))
+        && request.resource.data.updatedAt == request.time
+      );
+    }
+    match /users/{ownerUid}/requests/{id} {
+      allow read: if owner(ownerUid) || editor(ownerUid, resource.data.placeId);
+      allow create: if owner(ownerUid) || (
+        editor(ownerUid, request.resource.data.placeId)
+        && request.resource.data.keys().hasOnly(['placeId', 'kind', 'name', 'quantity', 'notes', 'status', 'createdBy', 'createdAt'])
+        && request.resource.data.kind in ['order', 'consignment']
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 180
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity > 0
+        && request.resource.data.notes is string
+        && request.resource.data.notes.size() <= 2000
+        && request.resource.data.status == 'Pendente'
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+      );
+      allow update, delete: if owner(ownerUid);
+    }
+    match /users/{ownerUid}/{kind}/{id} {
+      allow read, write: if owner(ownerUid) && kind in ['products', 'filaments', 'quotes'];
     }
   }
 }

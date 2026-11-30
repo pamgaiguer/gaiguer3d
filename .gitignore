@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local backup before Firebase access migration
+/.local-backup/
+
+firebase-debug*.log
