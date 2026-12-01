@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { readBambuFile, type SlicedPlate } from "@/lib/bambu-import";
+import { readBambuFileDetails, type SlicedPlate } from "@/lib/bambu-import";
 import { findProduct, kitPrice, nameFromFile, quickFee, quickLabor, quickPrice } from "@/lib/quick-price";
 import type { PricingInput } from "@/lib/pricing";
 import type { Filament } from "./filaments";
 
-type Product = { id: string; name: string };
-export type QuickSave = { costPrice: number; salePrice: number; pricing: PricingInput };
+type Product = { id: string; name: string; thumbnailUrl?: string };
+export type QuickSave = { costPrice: number; salePrice: number; pricing: PricingInput; thumbnailUrl?: string };
 type Kit = { key: string; name: string; parts: string[]; saved?: boolean };
-type Row = { key: string; file: string; name: string; plates?: SlicedPlate[]; error?: string; pieces: string; components: string; saved?: boolean };
+type Row = { key: string; file: string; name: string; plates?: SlicedPlate[]; thumbnail?: string; error?: string; pieces: string; components: string; saved?: boolean };
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export function QuickPrice({ products, filaments, onUpdate, onCreate }: {
@@ -40,12 +40,13 @@ export function QuickPrice({ products, filaments, onUpdate, onCreate }: {
     try { return kitPrice(parts.map(part => (part as Exclude<typeof part, string | undefined>).costPrice), { feePercent, roundUp }); }
     catch (cause) { return cause instanceof Error ? cause.message : "Não foi possível calcular."; }
   }
+  const kitThumb = (kit: Kit) => kit.parts.map(key => rows.find(row => row.key === key)?.thumbnail).find(Boolean);
   async function load(files: FileList | null) {
     if (!files?.length) return;
     setMessage("");
     const loaded = await Promise.all(Array.from(files).map(async (file, i): Promise<Row> => {
       const base = { key: `${Date.now()}-${i}-${file.name}`, file: file.name, name: nameFromFile(file.name), pieces: "", components: "" };
-      try { return { ...base, plates: await readBambuFile(file) }; }
+      try { return { ...base, ...await readBambuFileDetails(file) }; }
       catch (cause) { return { ...base, error: cause instanceof Error ? cause.message : "Não foi possível ler este arquivo." }; }
     }));
     setRows(old => [...old, ...loaded]);
@@ -56,9 +57,11 @@ export function QuickPrice({ products, filaments, onUpdate, onCreate }: {
     for (const row of rows) {
       const calc = compute(row);
       if (row.saved || !calc || typeof calc === "string" || !row.name.trim()) continue;
-      const data = { costPrice: calc.costPrice, salePrice: calc.salePrice, pricing: calc.input };
+      const existing = findProduct(products, row.name);
+      // Keep a MakerWorld photo; replace only a missing image or one that came from a previous file.
+      const keepImage = existing?.thumbnailUrl && !existing.thumbnailUrl.startsWith("data:");
+      const data = { costPrice: calc.costPrice, salePrice: calc.salePrice, pricing: calc.input, ...(row.thumbnail && !keepImage ? { thumbnailUrl: row.thumbnail } : {}) };
       try {
-        const existing = findProduct(products, row.name);
         if (existing) await onUpdate(existing.id, data); else await onCreate(row.name.trim(), data);
         ok++; setRows(old => old.map(item => item.key === row.key ? { ...item, saved: true } : item));
       } catch { failed.push(row.name); }
@@ -66,9 +69,11 @@ export function QuickPrice({ products, filaments, onUpdate, onCreate }: {
     for (const kit of kits) {
       const calc = computeKit(kit);
       if (kit.saved || typeof calc === "string" || !kit.name.trim()) continue;
-      const data = { costPrice: calc.costPrice, salePrice: calc.salePrice, pricing: calc.input };
+      const existing = findProduct(products, kit.name);
+      const thumbnail = kitThumb(kit);
+      const keepImage = existing?.thumbnailUrl && !existing.thumbnailUrl.startsWith("data:");
+      const data = { costPrice: calc.costPrice, salePrice: calc.salePrice, pricing: calc.input, ...(thumbnail && !keepImage ? { thumbnailUrl: thumbnail } : {}) };
       try {
-        const existing = findProduct(products, kit.name);
         if (existing) await onUpdate(existing.id, data); else await onCreate(kit.name.trim(), data);
         ok++; setKits(old => old.map(item => item.key === kit.key ? { ...item, saved: true } : item));
       } catch { failed.push(kit.name); }
@@ -91,6 +96,8 @@ export function QuickPrice({ products, filaments, onUpdate, onCreate }: {
     {rows.length > 0 && <div className="quick-price-list">{rows.map(row => {
       const calc = compute(row); const existing = findProduct(products, row.name);
       return <div className="quick-price-row" key={row.key}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- local data URL from the file */}
+        {row.thumbnail ? <img className="quick-price-thumb" src={row.thumbnail} alt="" width={64} height={64}/> : <span className="quick-price-thumb" aria-hidden="true"/>}
         <label>Nome na tabela<input value={row.name} maxLength={140} onChange={event => patch(row.key, { name: event.target.value })}/><small>{row.file}{row.plates ? ` · ${row.plates.length} placa(s), ${row.plates.reduce((sum, plate) => sum + (plate.objects ?? 0), 0)} objeto(s)` : ""} · {existing ? "atualiza produto existente" : "cria produto novo"}</small></label>
         {row.error ? <p className="login-error" role="alert">{row.error}</p> : <>
           <label>Qtd. por impressão<input type="number" min="1" step="1" placeholder="1" value={row.pieces} onChange={event => patch(row.key, { pieces: event.target.value })}/></label>
@@ -113,6 +120,8 @@ export function QuickPrice({ products, filaments, onUpdate, onCreate }: {
     {kits.length > 0 && <div className="quick-price-list">{kits.map(kit => {
       const calc = computeKit(kit); const existing = findProduct(products, kit.name);
       return <div className="quick-price-row quick-kit-row" key={kit.key}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- local data URL from the file */}
+        {kitThumb(kit) ? <img className="quick-price-thumb" src={kitThumb(kit)} alt="" width={64} height={64}/> : <span className="quick-price-thumb" aria-hidden="true"/>}
         <label>Nome na tabela<input value={kit.name} maxLength={140} onChange={event => setKits(old => old.map(item => item.key === kit.key ? { ...item, name: event.target.value, saved: false } : item))}/><small>Kit: {kit.parts.map(key => rows.find(row => row.key === key)?.name ?? "item removido").join(" + ")} · {existing ? "atualiza produto existente" : "cria produto novo"}</small></label>
         <div className="quick-price-value">{typeof calc === "string" ? <p className="login-error">{calc}</p> : <><strong>{money(calc.salePrice)}</strong><small>custo {money(calc.costPrice)} · taxa {money(calc.result.fees)}</small>{kit.saved && <small className="quick-price-ok">✓ Salvo</small>}</>}</div>
         <button type="button" className="secondary" aria-label={`Remover ${kit.name}`} onClick={() => setKits(old => old.filter(item => item.key !== kit.key))}>×</button>

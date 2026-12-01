@@ -39,3 +39,11 @@ test("soma as três placas da lanterna sem transformar objetos em produtos", asy
   assert.ok(Math.abs(result.hours! - 20135/3600) < 1e-8);
   assert.equal(combinePlates([{ id: "1", hours: 1, materials: [] }, { id: "2", grams: 2, materials: [] }]).grams, undefined);
 });
+
+test("extrai a miniatura PNG da placa como data URL", async () => {
+  const { extractThumbnail } = await import("../src/lib/bambu-import.ts");
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  assert.equal(extractThumbnail(zipSync({ "Metadata/plate_1.png": png })), `data:image/png;base64,${Buffer.from(png).toString("base64")}`);
+  assert.equal(extractThumbnail(zipSync({ "Metadata/plate_1.png": strToU8("não é png") })), undefined);
+  assert.equal(extractThumbnail(new Uint8Array([1, 2, 3])), undefined);
+});

@@ -52,6 +52,31 @@ export function parseBambuArchive(bytes: Uint8Array): SlicedPlate[] {
   return parseSliceInfo(strFromU8(metadata));
 }
 
+const MAX_THUMBNAIL = 300 * 1024;
+const isPng = (bytes: Uint8Array) => bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+function toBase64(bytes: Uint8Array) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+// Preview image Bambu Studio stores with the plate (512 px; 128 px fallback), as a data URL small enough for Firestore.
+export function extractThumbnail(bytes: Uint8Array): string | undefined {
+  const wanted = ["Metadata/plate_1.png", "Metadata/plate_1_small.png", "Metadata/thumbnail.png", "Metadata/thumbnail_small.png"];
+  let files: Record<string, Uint8Array>;
+  try { files = unzipSync(bytes, { filter: entry => wanted.includes(entry.name) && entry.originalSize <= MAX_THUMBNAIL }); }
+  catch { return undefined; }
+  const image = wanted.map(name => files[name]).find(item => item && isPng(item));
+  return image ? `data:image/png;base64,${toBase64(image)}` : undefined;
+}
+
+export async function readBambuFileDetails(file: File): Promise<{ plates: SlicedPlate[]; thumbnail?: string }> {
+  if (file.size > MAX_FILE) throw new Error("Use um arquivo de até 100 MB.");
+  if (!/\.3mf$/i.test(file.name)) return { plates: await readBambuFile(file) };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return { plates: parseBambuArchive(bytes), thumbnail: extractThumbnail(bytes) };
+}
+
 // File contents never leave the browser. Only the extracted numeric summary is returned.
 export async function readBambuFile(file: File): Promise<SlicedPlate[]> {
   if (file.size > MAX_FILE) throw new Error("Use um arquivo de até 100 MB.");
