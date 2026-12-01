@@ -42,11 +42,22 @@ test("mão de obra padrão de R$ 8 por peça, independente da quantidade", () =>
   assert.equal(quickPrice(lanterna, [], { laborPerPiece: 0 }).result.labor, 0);
 });
 
-test("taxa de 15% do local é somada ao preço sem reduzir o lucro", async () => {
+test("preço = custo / (1 - (15% do local + 30% de margem)): margem líquida fica em 30%", async () => {
   const { kitPrice } = await import("../src/lib/quick-price.ts");
-  const withFee = quickPrice(lanterna, []); const noFee = quickPrice(lanterna, [], { feePercent: 0 });
-  assert.ok(Math.abs(withFee.result.netProfit - noFee.result.netProfit) < 0.02);
+  const withFee = quickPrice(lanterna, []);
+  assert.ok(Math.abs(withFee.result.margin - 30) < 0.1);
+  assert.ok(Math.abs(withFee.result.price - Math.ceil(withFee.result.cost / 0.55 * 100) / 100) < 1e-9);
+  assert.ok(Math.abs(quickPrice(lanterna, [], { marginPercent: 20 }).result.margin - 20) < 0.1);
   assert.ok(Math.abs(withFee.result.fees - withFee.salePrice * 0.15) < 1e-9);
   const kit = kitPrice([10, 20]);
-  assert.equal(kit.costPrice, 30); assert.ok(Math.abs(kit.salePrice - Math.ceil(30 * 1.35 / 0.85 * 100) / 100) < 1e-9);
+  assert.equal(kit.costPrice, 30); assert.ok(Math.abs(kit.salePrice - Math.ceil(30 / (1 - 0.45) * 100) / 100) < 1e-9);
+});
+
+test("arredonda para a dezena: 1-4 desce, 5-9 sobe, nunca abaixo do custo + taxa", async () => {
+  const { roundPrice } = await import("../src/lib/quick-price.ts");
+  assert.equal(roundPrice(31, 10, 15), 30); assert.equal(roundPrice(34.2, 10, 15), 30);
+  assert.equal(roundPrice(35, 10, 15), 40); assert.equal(roundPrice(38.5, 10, 15), 40);
+  assert.equal(roundPrice(40, 10, 15), 40); assert.equal(roundPrice(13, 5, 15), 10);
+  assert.equal(roundPrice(4, 1, 15), 10);
+  assert.equal(roundPrice(14, 9, 15), 20); // 10 ficaria abaixo de 9 / 0,85 = 10,59
 });

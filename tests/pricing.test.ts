@@ -39,3 +39,10 @@ test("LED por produto e montagem do lote não recebem reserva de falhas de impre
   const result = calculatePricing({ ...defaultPricing, grams: 200, pricePerKg: 100, pieces: 2, failurePercent: 20, componentsCost: 8, laborMinutes: 30, hourlyRate: 40, profit: 35 });
   close(result.failures, 2.5); close(result.labor, 10); close(result.cost, 30.5); close(result.price, 41.18);
 });
+
+test("margem sobre o preço: preço = custo / (1 - (taxa + margem))", () => {
+  const result = calculatePricing({ ...defaultPricing, fixedCost: 55, profitMode: "margin", profit: 30, feePercent: 15 });
+  assert.equal(result.price, 100);
+  assert.ok(Math.abs(result.margin - 30) < 1e-9);
+  assert.throws(() => calculatePricing({ ...defaultPricing, fixedCost: 1, profitMode: "margin", profit: 90, feePercent: 10 }));
+});

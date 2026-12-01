@@ -4,10 +4,10 @@ import { combinePlates, type SlicedPlate } from "./bambu-import.ts";
 type PricedFilament = { material: string; finish?: string; pricePerKg?: number | null };
 type NamedProduct = { id: string; name: string };
 
-// Pam's A1 parameters: used when the file is the only input.
+// Pam's A1 parameters: 110 W, R$ 0,95/kWh, printer paid off in 5.000 h, 30% margin on the sale price.
 export const quickDefaults: PricingInput = {
-  ...defaultPricing, printerPrice: 5200, watts: 100, tariff: 1.10, lifetimeHours: 5000,
-  pricePerKg: 120, profitMode: "percent", profit: 35, packaging: 0,
+  ...defaultPricing, printerPrice: 5200, watts: 110, tariff: 0.95, lifetimeHours: 5000,
+  pricePerKg: 120, profitMode: "margin", profit: 30, packaging: 0,
 };
 
 export const quickLabor = 8;
@@ -33,8 +33,15 @@ function materialPrice(type: string, filaments: PricedFilament[], fallback: numb
   return matches.length ? matches.reduce((sum, item) => sum + item.pricePerKg!, 0) / matches.length : fallback;
 }
 
-export function quickPrice(plates: SlicedPlate[], filaments: PricedFilament[], options: { pieces?: number; componentsCost?: number; laborPerPiece?: number; feePercent?: number; roundUp?: boolean; base?: PricingInput } = {}) {
-  const base = options.base ?? quickDefaults;
+// Rounds to the nearest R$ 10 (ending 1-4 goes down, 5-9 goes up), but never below cost plus the venue fee.
+export function roundPrice(price: number, cost: number, feePercent: number) {
+  const tens = Math.max(10, Math.round(Math.round(price) / 10) * 10);
+  const breakEven = cost / (1 - feePercent / 100);
+  return tens >= breakEven ? tens : Math.ceil(price / 10) * 10;
+}
+
+export function quickPrice(plates: SlicedPlate[], filaments: PricedFilament[], options: { pieces?: number; componentsCost?: number; laborPerPiece?: number; feePercent?: number; marginPercent?: number; roundUp?: boolean; base?: PricingInput } = {}) {
+  const base = { ...(options.base ?? quickDefaults), ...(options.marginPercent === undefined ? {} : { profitMode: "margin" as const, profit: options.marginPercent }) };
   const all = combinePlates(plates);
   if (all.grams === undefined || all.hours === undefined) throw new Error("O arquivo não tem peso e tempo de todas as placas.");
   const weighed = all.materials.filter(material => material.grams !== undefined);
@@ -47,15 +54,15 @@ export function quickPrice(plates: SlicedPlate[], filaments: PricedFilament[], o
   // Labor per piece (glue, assembly, support removal) stored as 1 h/piece at that rate, so the calculator shows it.
   const input: PricingInput = { ...base, pricePerKg, grams: all.grams, hours: all.hours, pieces, componentsCost: options.componentsCost ?? 0, laborMinutes: labor > 0 ? 60 * pieces : 0, hourlyRate: labor, feePercent: options.feePercent ?? quickFee };
   const result = calculatePricing(input);
-  const salePrice = options.roundUp ? Math.ceil(result.price) : result.price;
+  const salePrice = options.roundUp ? roundPrice(result.price, result.cost, input.feePercent) : result.price;
   return { input, result, costPrice: Math.round(result.cost * 100) / 100, salePrice, materials: all.materials };
 }
 
 // A kit sells several items together: their unit costs are summed, then profit and fee apply once.
-export function kitPrice(costs: number[], options: { feePercent?: number; roundUp?: boolean; base?: PricingInput } = {}) {
-  const base = options.base ?? quickDefaults;
+export function kitPrice(costs: number[], options: { feePercent?: number; marginPercent?: number; roundUp?: boolean; base?: PricingInput } = {}) {
+  const base = { ...(options.base ?? quickDefaults), ...(options.marginPercent === undefined ? {} : { profitMode: "margin" as const, profit: options.marginPercent }) };
   if (!costs.length) throw new Error("Escolha os itens do kit.");
   const input: PricingInput = { ...defaultPricing, profitMode: base.profitMode, profit: base.profit, feePercent: options.feePercent ?? quickFee, fixedCost: Math.round(costs.reduce((sum, cost) => sum + cost, 0) * 100) / 100 };
   const result = calculatePricing(input);
-  return { input, result, costPrice: Math.round(result.cost * 100) / 100, salePrice: options.roundUp ? Math.ceil(result.price) : result.price };
+  return { input, result, costPrice: Math.round(result.cost * 100) / 100, salePrice: options.roundUp ? roundPrice(result.price, result.cost, input.feePercent) : result.price };
 }

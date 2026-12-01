@@ -52,16 +52,16 @@ export function PricingCalculator({ products, filaments, onApply }: {
           {field("grams", "Peso total da impressão (g)", "Inclua suportes e purga.")}
           {field("hours", "Tempo de impressão (h)", "Ex.: 1,5 para uma hora e meia.")}
           {field("pieces", "Produtos finais iguais no lote")}
-          <label>Lucro desejado<select value={input.profitMode} onChange={event => change({ profitMode: event.target.value as PricingInput["profitMode"] })}><option value="percent">Acréscimo sobre custo (%)</option><option value="fixed">Valor por peça (R$)</option></select></label>
-          {field("profit", input.profitMode === "percent" ? "Acréscimo (%)" : "Lucro por peça (R$)")}
+          <label>Lucro desejado<select value={input.profitMode} onChange={event => change({ profitMode: event.target.value as PricingInput["profitMode"] })}><option value="margin">Margem sobre o preço de venda (%)</option><option value="percent">Acréscimo sobre custo (%)</option><option value="fixed">Valor por peça (R$)</option></select></label>
+          {field("profit", input.profitMode === "percent" ? "Acréscimo (%)" : input.profitMode === "margin" ? "Margem (%)" : "Lucro por peça (R$)")}
         </div>
         <section className="bambu-import"><h3>Componentes e montagem</h3><div className="pricing-fields">
           {field("componentsCost", "LED e outros componentes por produto (R$)", "Some lâmpada, fios, soquete e outros itens comprados. Não inclui embalagem.")}
           {field("laborMinutes", "Montagem e trabalho ativo do lote (min)", "Tempo total para montar todos os produtos do lote, sem contar a espera da impressão.")}
           {field("hourlyRate", "Valor da sua hora de trabalho (R$/h)")}
         </div></section>
-        <button type="button" className="secondary" onClick={() => change({ printerPrice: 5200, watts: 100, tariff: 1.10, lifetimeHours: 5000, pricePerKg: 120, profitMode: "percent", profit: 35, packaging: 0 })}>Usar parâmetros da Pam · A1</button>
-        <p>R$ 5.200 pela A1, R$ 120/kg, acréscimo de 35% e sem embalagem. Estimativas editáveis: 100 W, R$ 1,10/kWh e 5.000 h de vida útil. Não altera LED, montagem, falhas ou taxas.</p>
+        <button type="button" className="secondary" onClick={() => change({ printerPrice: 5200, watts: 110, tariff: 0.95, lifetimeHours: 5000, pricePerKg: 120, profitMode: "margin", profit: 30, packaging: 0 })}>Usar parâmetros da Pam · A1</button>
+        <p>R$ 5.200 pela A1, R$ 120/kg, margem de 30% sobre o preço de venda e sem embalagem. Estimativas editáveis: 110 W, R$ 0,95/kWh e 5.000 h de vida útil. Não altera LED, montagem, falhas ou taxas.</p>
         <BambuImport key={productId} filaments={filaments} onApply={(data, id) => { change(data); if (id !== undefined) setFilamentId(id); setMessage("Dados da impressão aplicados. Confira os valores antes de salvar no produto."); }}/>
         <details><summary>Configurações avançadas</summary><p>Os valores começam zerados: preencha os custos do seu ateliê para obter uma estimativa completa.</p><div className="pricing-fields">
           {field("watts", "Potência média (W)")}{field("tariff", "Tarifa final (R$/kWh)", "Inclua a bandeira convertida para R$/kWh.")}
