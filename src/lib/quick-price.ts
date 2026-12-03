@@ -33,13 +33,6 @@ function materialPrice(type: string, filaments: PricedFilament[], fallback: numb
   return matches.length ? matches.reduce((sum, item) => sum + item.pricePerKg!, 0) / matches.length : fallback;
 }
 
-// Rounds to the nearest R$ 10 (ending 1-4 goes down, 5-9 goes up), but never below cost plus the venue fee.
-export function roundPrice(price: number, cost: number, feePercent: number) {
-  const tens = Math.max(10, Math.round(Math.round(price) / 10) * 10);
-  const breakEven = cost / (1 - feePercent / 100);
-  return tens >= breakEven ? tens : Math.ceil(price / 10) * 10;
-}
-
 export function quickPrice(plates: SlicedPlate[], filaments: PricedFilament[], options: { pieces?: number; componentsCost?: number; laborPerPiece?: number; feePercent?: number; marginPercent?: number; roundUp?: boolean; base?: PricingInput } = {}) {
   const base = { ...(options.base ?? quickDefaults), ...(options.marginPercent === undefined ? {} : { profitMode: "margin" as const, profit: options.marginPercent }) };
   const all = combinePlates(plates);
@@ -54,7 +47,7 @@ export function quickPrice(plates: SlicedPlate[], filaments: PricedFilament[], o
   // Labor per piece (glue, assembly, support removal) stored as 1 h/piece at that rate, so the calculator shows it.
   const input: PricingInput = { ...base, pricePerKg, grams: all.grams, hours: all.hours, pieces, componentsCost: options.componentsCost ?? 0, laborMinutes: labor > 0 ? 60 * pieces : 0, hourlyRate: labor, feePercent: options.feePercent ?? quickFee };
   const result = calculatePricing(input);
-  const salePrice = options.roundUp ? roundPrice(result.price, result.cost, input.feePercent) : result.price;
+  const salePrice = options.roundUp ? Math.ceil(result.price) : result.price;
   return { input, result, costPrice: Math.round(result.cost * 100) / 100, salePrice, materials: all.materials };
 }
 
@@ -64,5 +57,5 @@ export function kitPrice(costs: number[], options: { feePercent?: number; margin
   if (!costs.length) throw new Error("Escolha os itens do kit.");
   const input: PricingInput = { ...defaultPricing, profitMode: base.profitMode, profit: base.profit, feePercent: options.feePercent ?? quickFee, fixedCost: Math.round(costs.reduce((sum, cost) => sum + cost, 0) * 100) / 100 };
   const result = calculatePricing(input);
-  return { input, result, costPrice: Math.round(result.cost * 100) / 100, salePrice: options.roundUp ? roundPrice(result.price, result.cost, input.feePercent) : result.price };
+  return { input, result, costPrice: Math.round(result.cost * 100) / 100, salePrice: options.roundUp ? Math.ceil(result.price) : result.price };
 }

@@ -101,7 +101,7 @@ export function QuickPrice({ products, filaments, onUpdate, onCreate }: {
       <label className="quick-price-labor">Preço da lâmpada LED (R$)<input type="number" min="0" step="any" placeholder="Ex.: 5,00" value={led} onChange={event => { setLed(event.target.value); unsave(); }}/></label>
       <label className="quick-price-labor">Margem de lucro (%)<input type="number" min="0" max="84" step="any" value={margin} onChange={event => { setMargin(event.target.value); unsave(); }}/></label>
       <label className="quick-price-labor">Taxa do local (%)<input type="number" min="0" max="99" step="any" value={fee} onChange={event => { setFee(event.target.value); unsave(); }}/></label>
-      <label className="quick-price-round"><input type="checkbox" checked={roundUp} onChange={event => { setRoundUp(event.target.checked); unsave(); }}/> Arredondar para a dezena (final 1–4 desce, 5–9 sobe)</label>
+      <label className="quick-price-round"><input type="checkbox" checked={roundUp} onChange={event => { setRoundUp(event.target.checked); unsave(); }}/> Arredondar para real inteiro</label>
     </div>
     {rows.length > 0 && <div className="quick-price-list">{rows.map(row => {
       const calc = compute(row); const existing = findProduct(products, row.name);

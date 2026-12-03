@@ -52,12 +52,3 @@ test("preço = custo / (1 - (15% do local + 30% de margem)): margem líquida fic
   const kit = kitPrice([10, 20]);
   assert.equal(kit.costPrice, 30); assert.ok(Math.abs(kit.salePrice - Math.ceil(30 / (1 - 0.45) * 100) / 100) < 1e-9);
 });
-
-test("arredonda para a dezena: 1-4 desce, 5-9 sobe, nunca abaixo do custo + taxa", async () => {
-  const { roundPrice } = await import("../src/lib/quick-price.ts");
-  assert.equal(roundPrice(31, 10, 15), 30); assert.equal(roundPrice(34.2, 10, 15), 30);
-  assert.equal(roundPrice(35, 10, 15), 40); assert.equal(roundPrice(38.5, 10, 15), 40);
-  assert.equal(roundPrice(40, 10, 15), 40); assert.equal(roundPrice(13, 5, 15), 10);
-  assert.equal(roundPrice(4, 1, 15), 10);
-  assert.equal(roundPrice(14, 9, 15), 20); // 10 ficaria abaixo de 9 / 0,85 = 10,59
-});
